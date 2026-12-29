@@ -197,6 +197,13 @@ try{
   assert.equal(rows.get(ids['b@example.test']),undefined);
   assert.deepEqual(errors,[]);
 
+  // Supabase may clear history.state while consuming a login callback.
+  // Reloading in the same tab should still keep this tab's write ownership.
+  await phone.evaluate(()=>history.replaceState(null,'',location.href));
+  await phone.reload();
+  await phone.locator('#syncLink').waitFor({state:'visible'});
+  assert.equal(await phone.getByText('此标签只读。要在这里操作，请先接管。',{exact:true}).count(),0);
+
   const expired=await newDevice();
   await expired.goto(origin+'#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
   await expired.locator('#syncPanel').waitFor({state:'visible'});

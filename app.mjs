@@ -8,7 +8,9 @@ import {createSyncPanel} from './sync-panel.mjs';
 
 const main=document.querySelector('main'),notice=document.querySelector('#notice');
 const navType=performance.getEntriesByType('navigation')[0]?.type;
-const writer=(['reload','back_forward'].includes(navType)&&history.state?.deskWriter)||crypto.randomUUID();
+const rememberedWriter=sessionStorage.getItem('huidesk-tab-writer');
+const writer=(['reload','back_forward'].includes(navType)&&(history.state?.deskWriter||rememberedWriter))||crypto.randomUUID();
+sessionStorage.setItem('huidesk-tab-writer',writer);
 history.replaceState({...history.state,deskWriter:writer},'');
 let db,stored=null,records=[],anchor=stamp(),pending=null,serial=Promise.resolve();
 let message='',layoutKey='',visible=!document.hidden,beatContext,lastBeat=-1;

@@ -19,7 +19,7 @@
 ## 配置云同步
 
 1. 在 Supabase 项目应用 [数据库迁移](./supabase/migrations/20261229000100_create_focus_records.sql)。迁移为每个账号建立独立的记录访问规则，同一账号内同一轮次只入库一次。
-2. 启用邮箱登录。在 **Authentication → URL Configuration** 把 Site URL 设为 `https://dandanyifu-spec.github.io/huidesk/`，并把同一地址加入 Redirect URLs。登录邮件使用 Supabase 默认的 Magic Link 模板：打开邮件里的登录链接，页面会识别会话并自动打开云同步。免费项目使用内置邮件服务时不能修改邮件模板；内置服务只向项目团队邮箱发信，其他地址需要先配置 [自定义 SMTP](https://supabase.com/docs/guides/auth/auth-smtp)。
+2. 启用邮箱登录。在 **Authentication → URL Configuration** 把 Site URL 设为 `https://dandanyifu-spec.github.io/huidesk/`，并把同一地址加入 Redirect URLs。打开 Supabase 默认邮件里的确认或登录按钮，页面会识别会话并自动打开云同步。免费项目使用内置邮件服务时不能修改邮件模板（首次登录通常是确认注册邮件）；内置服务只向项目团队邮箱发信，发送次数也有限，其他地址登录前需要配置 [自定义 SMTP](https://supabase.com/docs/guides/auth/auth-smtp)。
 3. 在 [sync-config.mjs](./sync-config.mjs) 设置 `{url:'https://项目标识.supabase.co',key:'sb_publishable_…'}`。网页使用项目 URL 和可公开的 publishable key。数据库密码、Supabase secret key 与 SMTP 凭据留在服务端。
 4. 在两个浏览器配置里登录同一邮箱。结算一轮后，在第二个浏览器点「云同步 → 立即同步」检查该条记录。断开第一个浏览器的网络再结算一轮，恢复网络后检查是否成功补传。用另一账号确认历史不会混在一起。
 

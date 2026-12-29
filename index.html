@@ -11,7 +11,34 @@
   <button type="button" id="historyLink" data-action="history" class="link">学习记录 ↗</button>
 </header>
 <main id="main"><p>正在读取本机进度…</p></main><aside id="notice" role="status"></aside>
-<footer><span><b></b> 本机记录</span><span id="footerDate"></span></footer>
+<footer><span class="storage-label"><span><b></b> 本机记录</span>
+  <button type="button" id="syncLink" aria-haspopup="dialog" aria-controls="syncPanel" hidden>云同步</button>
+</span><span id="footerDate"></span></footer>
+<dialog id="syncPanel" aria-labelledby="syncTitle">
+  <div class="music-head"><h2 id="syncTitle">云同步</h2><button type="button" class="close-panel" aria-label="关闭云同步">×</button></div>
+  <p class="subtle" id="syncStatus" role="status" aria-live="polite"></p>
+  <form id="syncEmailForm" hidden>
+    <p class="subtle">在其他设备用同一邮箱登录，即可查看已结算的学习记录。</p>
+    <label>邮箱<input id="syncEmail" type="email" autocomplete="email" required maxlength="254"></label>
+    <button class="primary" type="submit">发送登录验证码</button>
+  </form>
+  <form id="syncCodeForm" hidden>
+    <p class="subtle" id="syncCodeHint"></p>
+    <label>邮箱验证码<input id="syncCode" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,10}" maxlength="10"></label>
+    <button class="primary" type="submit">登录</button>
+    <button type="button" id="syncChangeEmail">返回邮箱</button>
+  </form>
+  <section id="syncAccount" hidden>
+    <p id="syncIdentity"></p>
+    <p class="subtle">已结算的专注和中断记录会同步到此账号。断网时继续保存到本机。</p>
+    <button type="button" id="syncImport" hidden>合并本机记录</button>
+    <div class="actions">
+      <button type="button" class="primary" id="syncNow">立即同步</button>
+      <button type="button" id="syncLogout">退出此设备</button>
+    </div>
+  </section>
+  <button type="button" id="syncReconnect" hidden>重试连接</button>
+</dialog>
 <dialog id="musicPanel" aria-labelledby="musicTitle">
   <div class="music-head"><h2 id="musicTitle">专注音乐</h2><button aria-label="关闭音乐面板" id="closeMusic">×</button></div>
   <p class="subtle" id="soundStatus" role="status"></p>

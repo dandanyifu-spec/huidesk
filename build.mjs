@@ -3,7 +3,7 @@ import {fileURLToPath} from 'node:url';
 const project=new URL('./',import.meta.url);
 const read=name=>readFile(new URL(name,project),'utf8');
 const parts=[];
-for(const name of ['model','store','audio','focus-audio','demo-effects','scene','view','app']) {
+for(const name of ['model','store','sync-config','cloud-sync','sync-panel','audio','focus-audio','demo-effects','scene','view','app']) {
   const source=await read(name+'.mjs');
   parts.push(source.replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,''));
 }

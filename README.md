@@ -14,7 +14,18 @@
 
 ## 数据和离线使用
 
-学习记录存放在当前浏览器的 IndexedDB 中。应用没有账号系统，也不会把记录上传到服务器。更换浏览器、设备或网站地址后不会自动同步。清除网站数据会删除相应记录。
+学习记录先保存在当前浏览器的 IndexedDB 中。配置云同步后，可以用同一邮箱在电脑、手机和平板登录，查看合并后的已结算记录。启用同步前的旧记录可在原设备的「云同步」面板中手动合并。请在旧记录所在的同一浏览器配置和网页地址操作。
+
+## 配置云同步
+
+1. 在 Supabase 项目应用 [数据库迁移](./supabase/migrations/20261229000100_create_focus_records.sql)。迁移为每个账号建立独立的记录访问规则，同一账号内同一轮次只入库一次。
+2. 启用邮箱登录。在 **Authentication → Email Templates → Magic Link** 的模板中加入 `{{ .Token }}` 以发送数字验证码。对项目团队以外的地址开放登录前配置 [自定义 SMTP](https://supabase.com/docs/guides/auth/auth-smtp)。
+3. 在 [sync-config.mjs](./sync-config.mjs) 设置 `{url:'https://项目标识.supabase.co',key:'sb_publishable_…'}`。网页使用项目 URL 和可公开的 publishable key。数据库密码、Supabase secret key 与 SMTP 凭据留在服务端。
+4. 在两个浏览器配置里登录同一邮箱。结算一轮后，在第二个浏览器点「云同步 → 立即同步」检查该条记录。断开第一个浏览器的网络再结算一轮，恢复网络后检查是否成功补传。用另一账号确认历史不会混在一起。
+
+云同步入口位于首页和学习记录页的底部。记录结算、恢复联网、返回页面时会尝试同步，也可以手动刷新。导入后，本机记录会归属当时登录的账号。其他账号只能看到自己的记录和本机尚未合并的访客记录。
+
+单文件离线版继续使用本机记录。导入指的是当前网页地址下的记录，浏览器按地址隔离 IndexedDB。
 
 在线版按需加载声音。需要离线使用时，可从源码构建一个内嵌界面和全部声音的 HTML 文件。请保留固定的文件路径。
 
@@ -43,9 +54,10 @@ node tests/recovery.mjs test-results demo
 node tests/recovery.mjs test-results med
 node tests/recovery.mjs test-results minute
 node tests/recovery.mjs test-results risk
+node tests/sync.mjs
 ```
 
-这些测试覆盖界面切换、音频输出、冥想、计时、多标签接管和保存失败恢复。
+这些测试覆盖界面切换、音频输出、冥想、计时、多标签接管和保存失败恢复。同步测试使用模拟云端验证旧数据迁移、离线补传、去重和双账号隔离。正式启用还需用真实 Supabase 项目核对邮箱和数据库权限。
 
 ## 许可
 

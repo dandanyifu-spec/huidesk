@@ -22,7 +22,7 @@ export function cue(s) {
   if(s.page==='move')return s.stepMs<1000?'准备好':s.stepMs<3800?'放松肩膀':s.stepMs<9400?'原地踏步':'踏步，轻摆双臂';
   return s.stepMs<10000?'放松肩膀':s.stepMs<80000?'留意气息进出':s.stepMs<170000?'听一听渐远的音符':s.stepMs<225000?'感受双脚踩着地面':'慢慢把视线移回来';
 }
-export function view(s,records) {
+export function view(s,records,cloudEnabled=false) {
   const all=s.round?[...records,s.round]:records,zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const time=()=>'<div class="time" id="clock">'+clockText(s)+'</div>';
   const cycleRows=records.filter(r=>r.cycleId===s.cycle?.id).sort((a,b)=>a.number-b.number);
@@ -66,7 +66,7 @@ export function view(s,records) {
     case 'history':{
       const days=[...daily(all)].sort((a,b)=>b[0].localeCompare(a[0]));
       const groups=Map.groupBy?Map.groupBy(all,r=>r.cycleId):all.reduce((g,r)=>g.set(r.cycleId,[...(g.get(r.cycleId)||[]),r]),new Map());
-      body=h('学习记录','按本轮开始时的时区统计，仅保存在当前浏览器。')+
+      body=h('学习记录',cloudEnabled?'按每轮开始时的时区统计，汇总本机与账号记录。':'按每轮开始时的时区统计，记录保存在当前浏览器。')+
         (days.length?panel('每日专注',days.map(([key,d])=>line(key,formatTime(d.ms)+' · 开始 '+d.started+' / 达标 '+d.reached+' / 完成 '+d.completed+(d.active?' · 进行中 '+formatTime(d.active):''))).join('')):'<p class="lead">还没有学习记录。</p>')+
         [...groups.values()].sort((a,b)=>Math.max(...b.map(r=>r.start))-Math.max(...a.map(r=>r.start))).map(rs=>{
           rs.sort((a,b)=>a.number-b.number);

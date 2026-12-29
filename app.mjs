@@ -4,6 +4,7 @@ import {view,clockText,cue} from './view.mjs';
 import {playSound,stopSound,playing} from './audio.mjs';
 import {createScene} from './scene.mjs';
 import {createFocusAudio} from './focus-audio.mjs';
+import {createSyncPanel} from './sync-panel.mjs';
 
 const main=document.querySelector('main'),notice=document.querySelector('#notice');
 const navType=performance.getEntriesByType('navigation')[0]?.type;
@@ -17,6 +18,13 @@ let motionFrame=0,beatPulse;
 const getState=()=>stored||initial();
 const owns=()=>!stored || stored.writer===writer;
 const enqueue=fn=>{serial=serial.then(fn).catch(e=>{message=e.message;render();});return serial;};
+const syncPanel=createSyncPanel({
+  getLocalRecords:()=>records,
+  onRefresh:()=>enqueue(async()=>{
+    records=await readStore(db,true);
+    if(['home','history'].includes(getState().page)){layoutKey='';render();}
+  })
+});
 function render() {
   const s=getState();
   focusAudio.sync(s,owns()&&!pending);
@@ -25,7 +33,8 @@ function render() {
   const key=JSON.stringify([s.page,s.round?.id,s.round?.running,s.round?.reason,s.round?.reached,
     s.cycle?.id,s.step,s.overlay,s.prompted,s.exitPrompt,s.optional,owns(),!!pending,playing(),records.length]);
   if(key!==layoutKey) {
-    scene.update(s.page,view(s,records));layoutKey=key;
+    const history=['home','history'].includes(s.page)?syncPanel.history(records):records;
+    scene.update(s.page,view(s,history,!!syncPanel.owner));layoutKey=key;
     const dialog=main.querySelector('[role=dialog]');
     if(dialog)dialog.querySelector('button')?.focus({preventScroll:true});
   }
@@ -46,6 +55,7 @@ function render() {
     const b=document.createElement('button');b.dataset.action=frozen?'retry':'take';
     b.textContent=frozen?'重试保存':'接管此进度';notice.append(b);
   }
+  syncPanel.refreshLocation(s.page);
 }
 function silence() {
   void stopSound();lastBeat=-1;
@@ -85,6 +95,7 @@ async function refresh() {
   if(!newest || newest.rev===stored?.rev)return;
   if(newest.writer!==writer)silence();
   stored=newest;records=await readStore(db,true);pending=null;layoutKey='';render();
+  if(newest.page==='recover'||newest.page==='summary')syncPanel.refresh();
 }
 // The retry is derived from the committed input, never from time elapsed after failure.
 async function save(change,time,take=false) {
@@ -100,7 +111,9 @@ async function save(change,time,take=false) {
   }
   if(result.record)records=[...records,result.record];
   if(base.page!==stored.page)silence();
-  pending=null;message='';anchor=time;render();return true;
+  pending=null;message='';anchor=time;render();
+  if(result.record?.syncOwner)syncPanel.refresh();
+  return true;
 }
 function transition(s,action,time,inputs) {
   let state=s;
@@ -130,6 +143,8 @@ function transition(s,action,time,inputs) {
     case 'confirmExit':return settle(s,time,true);
     case 'home':state={...page(s,'home'),cycle:null,round:null,optional:false};break;
   }
+  if(state!==s&&(action==='begin'||action==='next')&&state.round&&syncPanel.owner)
+    state.round.syncOwner=syncPanel.owner;
   return {state};
 }
 let actionBusy=false;
@@ -231,7 +246,7 @@ window.addEventListener('pageshow',e=>{if(e.persisted)enter(true);});
 async function init() {
   db=await openStore();stored=await readStore(db);records=await readStore(db,true);anchor=stamp();
   if(owns() && stored?.round?.running)await save(s=>({state:paused(s,'从最近保存点恢复')}),anchor);
-  render();
+  render();syncPanel.initialize(db);
   let updating=false;
   setInterval(()=>{
     if(updating||pending)return;
@@ -245,4 +260,7 @@ async function init() {
     }).finally(()=>{updating=false;});
   },getState().page==='move'?350:500);
 }
-init().catch(()=>{main.textContent='未能打开本机记录。请允许浏览器保存此站点的数据，然后刷新。';});
+init().catch(error=>{
+  main.textContent=error.message==='请关闭仍打开回桌旧版的其他标签页，再刷新。'?error.message:
+    '未能打开本机记录。请允许浏览器保存此站点的数据，然后刷新。';
+});

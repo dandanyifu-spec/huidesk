@@ -20,13 +20,13 @@
   <form id="syncEmailForm" hidden>
     <p class="subtle">在其他设备用同一邮箱登录，即可查看已结算的学习记录。</p>
     <label>邮箱<input id="syncEmail" type="email" autocomplete="email" required maxlength="254"></label>
-    <button class="primary" type="submit">发送登录验证码</button>
+    <button class="primary" type="submit">发送登录链接</button>
   </form>
-  <form id="syncCodeForm" hidden>
-    <p class="subtle" id="syncCodeHint"></p>
-    <label>邮箱验证码<input id="syncCode" inputmode="numeric" autocomplete="one-time-code" required pattern="[0-9]{6,10}" maxlength="10"></label>
-    <button class="primary" type="submit">登录</button>
-    <button type="button" id="syncChangeEmail">返回邮箱</button>
+  <form id="syncSentForm" hidden>
+    <p class="subtle" id="syncLinkHint"></p>
+    <p class="subtle">打开邮件里的登录链接即可完成登录。链接只能用一次。</p>
+    <button class="primary" type="submit">重新发送登录链接</button>
+    <button type="button" id="syncChangeEmail">换个邮箱</button>
   </form>
   <section id="syncAccount" hidden>
     <p id="syncIdentity"></p>

@@ -16,7 +16,7 @@ const legacy={id:randomUUID(),cycleId:randomUUID(),number:1,start,end:start+6000
   reached:start+60000,complete:true,plan:1};
 const fakeSDK=`
 window.supabase={createClient(){
-  let callback;
+  let callback,pending=null;
   let session=JSON.parse(localStorage.getItem('mock-session')||'null');
   function announce(event){setTimeout(()=>callback(event,session),0);}
   async function api(path, body, signal) {
@@ -26,17 +26,20 @@ window.supabase={createClient(){
     });
     return response.json();
   }
+  window.__fakeClickLoginLink=function(){
+    if(!pending)throw Error('No login link sent');
+    session={user:pending};
+    localStorage.setItem('mock-session',JSON.stringify(session));
+    announce('SIGNED_IN');
+  };
   return {
     auth:{
       onAuthStateChange(onChange){callback=onChange;announce('INITIAL_SESSION');},
-      async signInWithOtp({email}){return api('email',{email});},
-      async verifyOtp(input){
-        const result=await api('otp',input);
-        if(result.error)return result;
-        session=result.data.session;
-        localStorage.setItem('mock-session',JSON.stringify(session));
-        announce('SIGNED_IN');
-        return result;
+      async signInWithOtp({email,options}){
+        window.__lastOtp={email,redirectTo:options?.emailRedirectTo};
+        const result=await api('email',{email,redirectTo:options?.emailRedirectTo});
+        pending=result.data?.user;
+        return {data:{},error:result.error};
       },
       async signOut(){session=null;localStorage.removeItem('mock-session');announce('SIGNED_OUT');return {};}
     },
@@ -70,13 +73,12 @@ async function newDevice(){
     if(path==='sync-config.mjs')return route.fulfill({contentType:'text/javascript',body:
       "export const syncConfig={url:'https://fake-project.supabase.co',key:'sb_publishable_for_testing_only'};"});
     if(path.startsWith('fake/')){
-      const operation=path.slice(5),{email,token,type,user,owner,cursor,batch,limit,order,options}=route.request().postDataJSON();
+      const operation=path.slice(5),{email,redirectTo,user,owner,cursor,batch,limit,order,options}=route.request().postDataJSON();
       let result={data:null,error:null};
-      if(operation==='email')assert.ok(ids[email]);
-      if(operation==='otp'){
-        assert.equal(type,'email');
-        if(token==='012345')result.data={session:{user:{id:ids[email],email}}};
-        else result.error={message:'Invalid token'};
+      if(operation==='email'){
+        assert.ok(ids[email]);
+        assert.equal(redirectTo,origin);
+        result.data={user:{id:ids[email],email}};
       }
       if(operation==='pull'){
         assert.ok(user);
@@ -117,9 +119,12 @@ const action=(page,name)=>page.locator('[data-action="'+name+'"]').click();
 async function signIn(page,address){
   await openCloud(page);
   await page.locator('#syncEmail').fill(address);
-  await page.getByRole('button',{name:'发送登录验证码'}).click();
-  await page.locator('#syncCode').fill('012345');
-  await page.getByRole('button',{name:'登录',exact:true}).click();
+  await page.getByRole('button',{name:'发送登录链接'}).click();
+  await page.locator('#syncSentForm').waitFor();
+  await page.getByText('登录链接已发往 '+address,{exact:false}).waitFor();
+  assert.equal(await page.evaluate(()=>window.__lastOtp.redirectTo),origin);
+  assert.equal(await page.locator('#syncCode').count(),0);
+  await page.evaluate(()=>window.__fakeClickLoginLink());
   await page.locator('#syncAccount').waitFor();
   await completed(page);
 }
@@ -191,6 +196,14 @@ try{
   await phone.getByText('还没有学习记录。').waitFor();
   assert.equal(rows.get(ids['b@example.test']),undefined);
   assert.deepEqual(errors,[]);
+
+  const expired=await newDevice();
+  await expired.goto(origin+'#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired');
+  await expired.locator('#syncPanel').waitFor({state:'visible'});
+  await expired.getByText('登录链接已失效或已被使用，请重新发送。',{exact:true}).waitFor();
+  assert.equal(await expired.evaluate(()=>location.hash),'');
+  await expired.context().close();
+
   console.log('旧版记录升级、手动合并、双端汇总、断网补传、重试去重、账号隔离通过（模拟云端）。');
 }finally{
   await browser.close();

@@ -27,8 +27,8 @@ function loadSupabaseSDK() {
 
 export function createSyncPanel({onRefresh,getLocalRecords}) {
   const trigger=document.querySelector('#syncLink'),dialog=document.querySelector('#syncPanel');
-  const emailForm=document.querySelector('#syncEmailForm'),codeForm=document.querySelector('#syncCodeForm');
-  const email=document.querySelector('#syncEmail'),code=document.querySelector('#syncCode');
+  const emailForm=document.querySelector('#syncEmailForm'),sentForm=document.querySelector('#syncSentForm');
+  const email=document.querySelector('#syncEmail');
   const accountPanel=document.querySelector('#syncAccount'),importButton=document.querySelector('#syncImport');
   const statusLine=document.querySelector('#syncStatus'),retry=document.querySelector('#syncReconnect');
   const syncNow=document.querySelector('#syncNow'),logout=document.querySelector('#syncLogout');
@@ -47,14 +47,14 @@ export function createSyncPanel({onRefresh,getLocalRecords}) {
     };
     const last=lastSync&&new Date(lastSync).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
     const status=loading?'正在连接云同步…':failed?'暂时连不上云同步，请重试。':
-      !account?'用邮箱验证码登录。':last&&syncStatus==='success'?'最近同步 '+last:labels[syncStatus];
+      !account?(sentTo?'请打开邮件里的登录链接。':'用邮箱登录，免密码同步学习记录。'):last&&syncStatus==='success'?'最近同步 '+last:labels[syncStatus];
     const next=hint||status;
     if(statusLine.textContent!==next)statusLine.textContent=next;
     emailForm.hidden=!ready||!!account||!!sentTo;
-    codeForm.hidden=!ready||!!account||!sentTo;
+    sentForm.hidden=!ready||!!account||!sentTo;
     accountPanel.hidden=!ready||!account;
     retry.hidden=!failed;
-    document.querySelector('#syncCodeHint').textContent=sentTo?'验证码已发往 '+sentTo:'';
+    document.querySelector('#syncLinkHint').textContent=sentTo?'登录链接已发往 '+sentTo+'。':'';
     document.querySelector('#syncIdentity').textContent=account?.email||'已登录';
     const localCount=account?getLocalRecords().filter(record=>!record.syncOwner).length:0;
     importButton.hidden=!localCount;
@@ -74,10 +74,7 @@ export function createSyncPanel({onRefresh,getLocalRecords}) {
       syncStatus='idle';
     }
     account=next;
-    if(next){
-      sentTo='';
-      code.value='';
-    }
+    if(next)sentTo='';
     void sync.setOwner(next?.id||null);
     paint();
   }
@@ -87,12 +84,26 @@ export function createSyncPanel({onRefresh,getLocalRecords}) {
       /^sb_publishable_[a-zA-Z0-9_-]+$/.test(syncConfig.key);
   }
 
+  function consumeAuthError() {
+    const hash=new URLSearchParams(location.hash.slice(1)),query=new URLSearchParams(location.search);
+    const source=hash.has('error')?hash:query.has('error')?query:null;
+    if(!source)return '';
+    const code=source.get('error_code')||source.get('error');
+    const clean=source===hash?location.pathname+location.search:location.pathname+'?'+
+      [...query].filter(([key])=>!['error','error_code','error_description'].includes(key))
+        .map(([key,value])=>encodeURIComponent(key)+'='+encodeURIComponent(value)).join('&');
+    history.replaceState(history.state,'',clean||location.pathname);
+    return code==='otp_expired'?'登录链接已失效或已被使用，请重新发送。':'登录没有完成，请重新发送登录链接。';
+  }
+
   async function connect() {
     if(!allowed||loading||client)return;
     loading=true;
     failed=false;
     paint();
     try{
+      const authError=consumeAuthError();
+      if(authError)hint=authError;
       if(!validPublicConfig())throw new Error('Invalid Supabase public configuration');
       const createClient=await loadSupabaseSDK();
       client=createClient(syncConfig.url,syncConfig.key);
@@ -140,30 +151,27 @@ export function createSyncPanel({onRefresh,getLocalRecords}) {
   };
   dialog.querySelector('.close-panel').onclick=()=>dialog.close();
   retry.onclick=()=>void connect();
+  async function sendLink(address) {
+    const {error}=await client.auth.signInWithOtp({
+      email:address,
+      options:{emailRedirectTo:location.origin+location.pathname}
+    });
+    if(error)throw error;
+    sentTo=address;
+    paint();
+  }
   emailForm.onsubmit=event=>{
     event.preventDefault();
     const address=email.value.trim();
-    void doAccountAction(async()=>{
-      const {error}=await client.auth.signInWithOtp({email:address});
-      if(error)throw error;
-      sentTo=address;
-      paint();
-      code.focus();
-    },'验证码发送失败，请确认邮箱地址并稍后重试。');
+    void doAccountAction(()=>sendLink(address),'登录链接发送失败，请确认邮箱地址并稍后重试。');
   };
-  codeForm.onsubmit=event=>{
+  sentForm.onsubmit=event=>{
     event.preventDefault();
-    void doAccountAction(async()=>{
-      const {data,error}=await client.auth.verifyOtp({email:sentTo,token:code.value.trim(),type:'email'});
-      if(error||!data.session)throw error||new Error('Missing session');
-      readSession(data.session);
-      syncNow.focus();
-    },'验证失败，请检查验证码是否正确或已过期。');
+    if(sentTo)void doAccountAction(()=>sendLink(sentTo),'登录链接发送失败，请稍后重试。');
   };
   document.querySelector('#syncChangeEmail').onclick=()=>{
     sentTo='';
     hint='';
-    code.value='';
     paint();
     email.focus();
   };
@@ -205,7 +213,8 @@ export function createSyncPanel({onRefresh,getLocalRecords}) {
     setInterval(()=>{
       if(!document.hidden&&pageAllowsSync)sync?.requestSync();
     },60000);
-    void connect();
+    if(location.hash.includes('access_token=')||location.hash.includes('error='))trigger.click();
+    else void connect();
   }
   return {
     initialize,refreshLocation,

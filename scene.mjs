@@ -103,8 +103,38 @@ export function createScene(main,reduced){
     retire(shrink,()=>{sea.hidden=true;});
     animate(point,[{opacity:0},{opacity:1}],200,640);
   }
-  function update(next,markup){
-    if(page===next){main.innerHTML=markup;mount();return;}
+  function shrinkFocusOrb(markup){
+    const from=orb.getBoundingClientRect();
+    const readoutBefore=main.querySelector('.focus-readout').getBoundingClientRect();
+    clear();
+    const ball=detachOrb(from);
+    main.innerHTML=markup;
+    const point=main.querySelector('.focus-point');
+    const target=point.getBoundingClientRect();
+    const canvasWidth=target.width*640/330;
+    const atPoint={x:target.x+(target.width-canvasWidth)/2,y:target.y+(target.height-canvasWidth)/2,
+      width:canvasWidth,height:canvasWidth};
+    const shrink=animate(ball,[
+      {transform:'none',opacity:1},
+      {transform:fit(atPoint,from),opacity:.8,offset:.94},
+      {transform:fit(atPoint,from),opacity:0}
+    ],720,0,'cubic-bezier(.46,.05,.18,1)');
+    retire(shrink,()=>ball.remove());
+    const readout=main.querySelector('.focus-readout');
+    const offset=readoutBefore.y-readout.getBoundingClientRect().y;
+    animate(readout,[{transform:'translateY('+offset+'px)'},{transform:'none'}],720,0,'cubic-bezier(.46,.05,.18,1)');
+    animate(point,[{opacity:0},{opacity:1}],230,500);
+    animate(main.querySelector('.focus-controls'),[
+      {opacity:0,transform:'translateY(9px)'},{opacity:1,transform:'none'}
+    ],420,220);
+  }
+  function update(next,markup,immersive){
+    if(page===next){
+      if(page==='focus'&&orb?.classList.contains('focus-orb')&&!immersive&&
+        !reduced.matches&&!document.hidden)shrinkFocusOrb(markup);
+      else {main.innerHTML=markup;mount();}
+      return;
+    }
     const old=page;
     const motion=!!old&&!reduced.matches&&!document.hidden;
     const rect=motion&&(orb||main.querySelector('.focus-point'))?.getBoundingClientRect();
@@ -147,7 +177,9 @@ export function createScene(main,reduced){
       animate(point,[{opacity:0},{opacity:1}],200,380);
     }else if(rect&&(orb||point)&&page!=='med'){
       const el=orb||point;
-      animate(el,[{transform:fit(rect,el.getBoundingClientRect())},{transform:'none'}],intro?680:460);
+      animate(el,[{transform:fit(rect,el.getBoundingClientRect())},{transform:'none'}],intro||page==='focus'?680:460);
+    }else if(page==='focus'&&orb){
+      animate(orb,[{transform:'scale(.1)',opacity:0},{transform:'none',opacity:1}],680);
     }
     if(ghost){
       main.append(ghost);

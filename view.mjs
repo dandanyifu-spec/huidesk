@@ -22,7 +22,7 @@ export function cue(s) {
   if(s.page==='move')return s.stepMs<1000?'准备好':s.stepMs<3800?'放松肩膀':s.stepMs<9400?'原地踏步':'踏步，轻摆双臂';
   return s.stepMs<10000?'放松肩膀':s.stepMs<80000?'留意气息进出':s.stepMs<170000?'听一听渐远的音符':s.stepMs<225000?'感受双脚踩着地面':'慢慢把视线移回来';
 }
-export function view(s,records,cloudEnabled=false) {
+export function view(s,records,cloudEnabled=false,immersive=false) {
   const all=s.round?[...records,s.round]:records,zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const time=()=>'<div class="time" id="clock">'+clockText(s)+'</div>';
   const cycleRows=records.filter(r=>r.cycleId===s.cycle?.id).sort((a,b)=>a.number-b.number);
@@ -43,9 +43,16 @@ export function view(s,records,cloudEnabled=false) {
       actions(btn('begin','开始第 1 轮','primary'))+exit();break;
     case 'focus':{
       const r=s.round,met=r.ms>=r.goal;
-      body=focusPoint+'<p class="label">第 '+r.number+' / '+s.cycle.total+' 轮</p>'+h(r.running?(met?'已专注':'剩余时间'):'已暂停')+time()+
-        '<p class="subtle">'+(r.running?(met?'已达到目标，可以按自己的节奏继续。':'达到目标后可结束本轮。'):(esc(r.reason)+' · '+(met?'累计专注':'剩余时间')+'，手动继续'))+'</p>'+
-        actions(btn(r.running?'pause':'resume',r.running?'暂停':'继续','primary'),'<button data-action="finish" '+(met?'':'disabled')+'>结束本轮</button>')+exit();break;
+      const light=immersive?'<div class="focus-orb-stage">'+demoLight('focus-orb')+
+        '<button type="button" id="showFocusControls" aria-label="显示番茄钟操作"></button></div>':focusPoint;
+      const tip=immersive?'轻触画面显示操作':r.running?(met?'已达到目标，可以按自己的节奏继续。':'达到目标后可结束本轮。'):
+        esc(r.reason)+' · '+(met?'累计专注':'剩余时间')+'，手动继续';
+      const heading=r.running?(met?'已专注':'剩余时间'):'已暂停';
+      body=light+'<div class="focus-readout"><p class="label">第 '+r.number+' / '+s.cycle.total+' 轮</p>'+
+        h(heading)+time()+'<p class="subtle">'+tip+'</p></div>'+
+        '<div class="focus-controls"'+(immersive?' inert':'')+'>'+
+        actions(btn(r.running?'pause':'resume',r.running?'暂停':'继续','primary'),'<button data-action="finish" '+(met?'':'disabled')+'>结束本轮</button>')+exit()+'</div>';
+      break;
     }
     case 'recover':{
       const steps=[['喝口水','放下手里的学习材料，喝几口水。'],['轻松活动一下','起身走走，舒展一下身体。'],['洗把脸','慢慢来，不用赶时间。']];

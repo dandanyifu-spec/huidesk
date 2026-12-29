@@ -93,13 +93,39 @@ export async function checkFocus(p,path,note){
   assert.equal(await p.locator('#volumeLabel').textContent(),'32%');
   await p.keyboard.press('Escape');
   await go('begin','focus');
+  assert.equal(await p.locator('body').getAttribute('data-focus-immersive'),'');
+  assert.ok(await p.locator('.focus-controls').evaluate(el=>el.inert));
+  assert.ok(await button.evaluate(el=>el.inert));
   const frame=()=>p.locator('#standbyBackdrop canvas').evaluate(el=>el.toDataURL());
-  const first=await frame();await delay(600);
+  const first=await frame();await delay(750);
   assert.notEqual(await frame(),first,'番茄钟光带应处于运动状态');
+  assert.ok((await p.locator('.focus-orb').boundingBox()).width>200);
   assert.equal(await p.evaluate(()=>window.sessions.length),1,'从设置进入专注时音轨应连续');
-  await shot('14-番茄钟动态光带');
-  await button.click();await shot('15-专注音乐');
+  await shot('14-番茄钟沉浸画面');
+  for(const [width,height] of [[390,844],[844,390],[320,568]]){
+    await p.setViewportSize({width,height});
+    const clock=await p.locator('#clock').boundingBox();
+    assert.ok(clock.y>=0&&clock.y+clock.height<=height,'沉浸画面的计时应在可见范围内');
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  await p.setViewportSize({width:1280,height:820});
   const read=()=>p.evaluate(()=>window.readSession());
+  const beforeReveal=(await read()).round;
+  await p.locator('#showFocusControls').click();
+  const shrinking=p.locator('body > canvas.light-burst');
+  await shrinking.waitFor({state:'attached'});
+  const startWidth=await shrinking.evaluate(canvas=>canvas.getBoundingClientRect().width);
+  await p.waitForFunction(width=>{
+    const ball=document.querySelector('body > canvas.light-burst');
+    return ball&&ball.getBoundingClientRect().width<width*.8;
+  },startWidth);
+  await shrinking.waitFor({state:'detached'});
+  assert.equal((await p.locator('.focus-point').boundingBox()).width,12);
+  assert.ok(await p.locator('.focus-controls').isVisible());
+  const revealed=(await read()).round;
+  assert.ok(revealed.running&&revealed.id===beforeReveal.id&&revealed.ms>=beforeReveal.ms);
+  await shot('16-番茄钟恢复操作');
+  await button.click();await shot('15-专注音乐');
   const before=await read();await delay(1150);
   assert.ok((await read()).round.ms>before.round.ms,'音乐面板不暂停专注');
   await p.locator('#closeMusic').click();await go('pause','focus');await silent();

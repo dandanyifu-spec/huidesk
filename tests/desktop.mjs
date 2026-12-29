@@ -52,15 +52,16 @@ try {
   assert.equal(await p.locator('#rounds').inputValue(),'3');
   await p.locator('#minutes').fill('181');await action('begin');await p.getByText('请输入整数',{exact:false}).waitFor();
   await p.locator('#minutes').fill('35');await action('begin');await at('focus');
+  await p.locator('#clock').click();
   assert.equal(await p.locator('[data-action=finish]').isDisabled(),true);
   await action('pause');await p.getByRole('button',{name:'继续',exact:true}).waitFor();
   await fixture('progress',{ms:2099000});assert.equal(await p.locator('[data-action=finish]').isDisabled(),true);
   await fixture('progress',{ms:2305000});await action('finish');await at('recover');
   for(let i=0;i<3;i++)await action('recoverNext');
-  await at('review');await shot('02-音乐复盘');await action('next');await at('focus');
+  await at('review');await shot('02-音乐复盘');await action('next');await at('focus');await p.keyboard.press('Escape');
   for(const n of [2,3]) {
     await action('pause');await fixture('progress',{ms:2100000});await action('finish');
-    if(n===2){await at('recover');for(let i=0;i<3;i++)await action('recoverNext');await at('review');await action('next');await at('focus');}
+    if(n===2){await at('recover');for(let i=0;i<3;i++)await action('recoverNext');await at('review');await action('next');await at('focus');await p.locator('#clock').click();}
   }
   await at('summary');assert.equal(await p.locator('.time').innerText(),'108:25');
   await action('optional');for(let i=0;i<3;i++)await action('recoverNext');
@@ -73,6 +74,7 @@ try {
   await action('overlay');await p.getByRole('dialog').waitFor();await shot('04-冥想浮层');
   await action('hideOverlay');await action('overlay');await action('setup');await at('setup');
   await p.locator('#minutes').fill('1');await p.locator('#rounds').fill('1');await action('begin');await at('focus');await delay(550);await shot('05-专注');
+  await p.locator('#clock').click();
   await action('exit');await action('cancelExit');await p.locator('[data-action=resume]').waitFor();
   await fixture('progress',{ms:15000});await action('exit');await action('confirmExit');await at('summary');
   ({s,rows}=await database('read'));assert.equal(s.cycle.completed,0);assert.ok(rows.some(r=>!r.complete&&r.ms===15000));

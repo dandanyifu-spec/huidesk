@@ -138,3 +138,45 @@ body[data-theme=meditation] h1{color:#eff8ed}
   body[data-page=focus] .time{font-size:54px;margin:4px 0}
   .fields input{padding:6px 10px}
 }
+
+.focus-orb-stage{
+  --orb-size:min(340px,43svh,70vw);
+  position:relative;
+  width:calc(var(--orb-size) * .58);
+  height:calc(var(--orb-size) * .56);
+  margin:0 auto 22px;
+}
+.focus-orb-stage .focus-orb{
+  position:absolute;
+  top:50%;
+  left:50%;
+  width:var(--orb-size);
+  margin:0;
+  translate:-50% -50%;
+}
+#showFocusControls{
+  position:absolute;
+  inset:0;
+  border:0;
+  padding:0;
+  background:transparent;
+  border-radius:50%;
+  cursor:pointer;
+}
+#showFocusControls:active{transform:none}
+body[data-focus-immersive] .focus-controls{visibility:hidden}
+body[data-focus-immersive] main{padding-block:16px}
+body[data-page=focus] :is(#focusMusic,#historyLink){transition:opacity .35s ease,background .18s ease}
+body[data-focus-immersive] :is(#focusMusic,#historyLink){opacity:0;pointer-events:none}
+@media(max-height:630px){
+  body[data-page=focus] main,body[data-focus-immersive] main{padding-block:12px}
+  body[data-page=focus] .focus-controls .actions{margin-top:14px}
+  body[data-page=focus] .focus-controls .exit{margin-top:8px}
+  .focus-orb-stage{margin-bottom:12px}
+}
+@media(max-height:480px){
+  .focus-orb-stage{--orb-size:145px;margin-bottom:8px}
+  body[data-page=focus] .focus-readout h1{font-size:30px}
+  body[data-page=focus] .focus-controls .actions button{padding-block:8px}
+  body[data-page=focus] .focus-controls .exit{margin-top:0}
+}

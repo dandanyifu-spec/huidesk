@@ -17,6 +17,7 @@ let message='',layoutKey='',visible=!document.hidden,beatContext,lastBeat=-1;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const scene=createScene(main,reduced),focusAudio=createFocusAudio();
 let motionFrame=0,beatPulse;
+let immersiveRound=null;
 const getState=()=>stored||initial();
 const owns=()=>!stored || stored.writer===writer;
 const enqueue=fn=>{serial=serial.then(fn).catch(e=>{message=e.message;render();});return serial;};
@@ -29,27 +30,33 @@ const syncPanel=createSyncPanel({
 });
 function render() {
   const s=getState();
-  focusAudio.sync(s,owns()&&!pending);
-  document.querySelector('#historyLink').hidden=!['home','wake','summary','focus'].includes(s.page)||s.exitPrompt;
+  const readonly=!owns(),frozen=!!pending;
+  if(s.page!=='focus'||!s.round?.running||readonly||frozen)immersiveRound=null;
+  const immersive=immersiveRound!==null&&s.round?.id===immersiveRound;
+  document.body.toggleAttribute('data-focus-immersive',immersive);
+  focusAudio.sync(s,!readonly&&!frozen);
+  const historyLink=document.querySelector('#historyLink');
+  historyLink.hidden=!['home','wake','summary','focus'].includes(s.page)||s.exitPrompt;
+  historyLink.inert=immersive;
+  document.querySelector('#focusMusic').inert=immersive;
   document.querySelector('#footerDate').textContent=new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long'}).format(Date.now());
   const key=JSON.stringify([s.page,s.round?.id,s.round?.running,s.round?.reason,s.round?.reached,
-    s.cycle?.id,s.step,s.overlay,s.prompted,s.exitPrompt,s.optional,owns(),!!pending,playing(),records.length]);
+    s.cycle?.id,s.step,s.overlay,s.prompted,s.exitPrompt,s.optional,readonly,frozen,playing(),records.length,immersive]);
   if(key!==layoutKey) {
     const history=['home','history'].includes(s.page)?syncPanel.history(records):records;
-    scene.update(s.page,view(s,history,!!syncPanel.owner));layoutKey=key;
+    scene.update(s.page,view(s,history,!!syncPanel.owner,immersive),immersive);layoutKey=key;
     const dialog=main.querySelector('[role=dialog]');
     if(dialog)dialog.querySelector('button')?.focus({preventScroll:true});
   }
   const time=document.querySelector('#clock');if(time)time.textContent=clockText(s);
   const hint=document.querySelector('#cue');if(hint)hint.textContent=cue(s);
-  const readonly=!owns(), frozen=!!pending;
   if(s.page==='move'&&!readonly&&!frozen){
     if(!motionFrame)motionFrame=requestAnimationFrame(followBeat);
   }else{
     cancelAnimationFrame(motionFrame);motionFrame=0;beatPulse?.cancel();
   }
   main.inert=readonly||frozen;
-  document.querySelector('#historyLink').disabled=readonly||frozen;
+  historyLink.disabled=readonly||frozen;
   notice.replaceChildren();
   const detail=frozen?'保存失败，计时已冻结。重试仅使用上次成功保存的进度。':readonly?'此标签只读。要在这里操作，请先接管。':message;
   if(detail)notice.append(document.createTextNode(detail));
@@ -113,6 +120,8 @@ async function save(change,time,take=false) {
   }
   if(result.record)records=[...records,result.record];
   if(base.page!==stored.page)silence();
+  if(stored.page==='focus'&&stored.round?.running&&stored.round.id!==base.round?.id)
+    immersiveRound=stored.round.id;
   pending=null;message='';anchor=time;render();
   if(result.record?.syncOwner)syncPanel.refresh();
   return true;
@@ -193,7 +202,18 @@ function advance(s,previous,now,stop='') {
   if(s.round?.running || (visible && ['move','water','med'].includes(s.page)))return tick(s,previous,now,stop);
   return s;
 }
+function revealFocusControls(keyboard=false) {
+  if(!immersiveRound)return;
+  immersiveRound=null;
+  render();
+  if(keyboard)main.querySelector('[data-action="pause"]')?.focus({preventScroll:true});
+}
 document.addEventListener('click',event=>{
+  if(immersiveRound&&(event.target.closest('#showFocusControls')||
+    !event.target.closest('button,a,input,dialog,#notice'))){
+    revealFocusControls(event.detail===0);
+    return;
+  }
   const target=event.target.closest('[data-action]');
   const s=getState();let action=target?.dataset.action;
   if(!action && event.target.dataset.dismiss==='overlay')action='hideOverlay';
@@ -210,6 +230,11 @@ document.addEventListener('input',event=>{
   enqueue(async()=>{if(owns()&&!pending&&getState().page==='setup')await save(s=>({state:{...s,[id]:value}}),stamp());});
 });
 document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&immersiveRound){
+    event.preventDefault();
+    revealFocusControls(true);
+    return;
+  }
   const dialog=main.querySelector('[role=dialog]');if(!dialog)return;
   if(event.key==='Escape'){event.preventDefault();dialog.querySelector('[data-action="cancelExit"],[data-action="hideOverlay"]')?.click();}
   if(event.key==='Tab'){

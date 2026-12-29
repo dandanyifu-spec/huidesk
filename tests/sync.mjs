@@ -164,6 +164,7 @@ try{
   await action(desktop,'begin');
   await desktop.locator('body[data-page=focus]').waitFor();
   await desktop.waitForFunction(()=>document.querySelector('#clock')?.textContent!=='35:00');
+  await desktop.locator('#showFocusControls').click();
   await action(desktop,'exit');
   await action(desktop,'confirmExit');
   await desktop.locator('body[data-page=summary]').waitFor();

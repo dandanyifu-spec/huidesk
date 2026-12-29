@@ -112,6 +112,7 @@ try{
     await click(p,'setup');await p.locator('#minutes').fill('1');await p.locator('#rounds').fill('1');await click(p,'begin');
     await p.waitForFunction(async()=>{const s=await window.readSession();return s?.round?.ms>500;});
     if(mode==='minute'){
+      await p.locator('#clock').click();
       const t=Date.now();
       await p.locator('[data-action=finish]:enabled').waitFor({timeout:85000});
       const s=await read(p);assert.ok(s.round.running && s.round.ms>=60000);assert.equal(s.cycle.completed,0);
